@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Siirt Fıstığı Alım &amp; Üretici Ödeme Sistemi | BMH-405 Kurumsal Portal</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="src/styles.css" />
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-900 flex flex-col lg:flex-row">
+  <div id="toastBox" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm no-print"></div>
+  <input id="importJsonInput" type="file" accept=".json" class="hidden" />
+
+  <!-- Sidebar -->
+  <aside class="w-full lg:w-64 bg-slate-900 text-slate-200 flex-shrink-0 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-slate-800 no-print">
+    <div>
+      <div class="p-5 flex items-center gap-3 border-b border-slate-800">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 flex items-center justify-center font-extrabold text-amber-300 text-lg shadow-md">SF</div>
+        <div>
+          <div class="text-sm font-bold text-white leading-tight">Siirt Fıstığı Portalı</div>
+          <div class="text-[11px] text-slate-400">BMH-405 · Dönem Projesi</div>
+        </div>
+      </div>
+
+      <nav class="p-3 flex lg:flex-col gap-1.5 overflow-x-auto">
+        <button data-tab="dashboard" class="nav-btn active whitespace-nowrap text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800 transition">Genel Bakış &amp; Rapor</button>
+        <button data-tab="producers" class="nav-btn whitespace-nowrap text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800 transition">Üretici Kaydı &amp; Cari</button>
+        <button data-tab="weighing" class="nav-btn whitespace-nowrap text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800 transition">Kantar &amp; Kalite</button>
+        <button data-tab="pricing" class="nav-btn whitespace-nowrap text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800 transition">Günlük Fiyat</button>
+        <button data-tab="payments" class="nav-btn whitespace-nowrap text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800 transition">Avans &amp; Ödeme</button>
+        <button data-tab="warehouse" class="nav-btn whitespace-nowrap text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-300 hover:bg-slate-800 transition">Depo Stoku</button>
+        <button data-tab="evaluation" class="nav-btn whitespace-nowrap text-left px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-amber-300 hover:bg-slate-800 transition">Değerlendirme &amp; Spec</button>
+      </nav>
+    </div>
+
+    <div class="hidden lg:block p-4 border-t border-slate-800 space-y-2 text-xs text-slate-400">
+      <div class="font-semibold text-slate-300">Yedekleme &amp; Sistem</div>
+      <button id="exportJsonBtn" class="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium border border-slate-700">JSON Yedek İndir</button>
+      <button id="importJsonBtn" class="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium border border-slate-700">JSON Yedek Yükle</button>
+      <button id="resetDemoBtn" class="w-full py-2 rounded-lg bg-slate-800 hover:bg-red-900/50 text-slate-300 font-medium border border-slate-700">Veriyi Sıfırla</button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30 no-print">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-slate-900">Alım, Tartım, Kalite ve Üretici Ödeme Yönetimi</h1>
+        <p class="text-xs text-slate-500">Siirt Üniversitesi Bilgisayar Mühendisliği · Spesifikasyon Güdümlü Süreç</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="headerPriceBadge" class="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">Baz Fiyat: ₺420,00/kg</span>
+        <span id="headerPolicyBadge" class="px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">Politika: Tartım Anı Kilitli (ADR-001)</span>
+      </div>
+    </header>
+
+    <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+      <!-- TAB 1: DASHBOARD -->
+      <section id="panel-dashboard" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500 uppercase">Toplam Net Alım</div>
+            <div id="kpiTotalKg" class="text-2xl font-extrabold text-slate-900 mt-1">0 kg</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500 uppercase">Ödenen Tutar</div>
+            <div id="kpiTotalPaid" class="text-2xl font-extrabold text-emerald-700 mt-1">₺0,00</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500 uppercase">Mevcut Depo Stoku</div>
+            <div id="kpiTotalStock" class="text-2xl font-extrabold text-slate-900 mt-1">0 kg</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500 uppercase">Açık Avans Bakiyesi</div>
+            <div id="kpiTotalAdvance" class="text-2xl font-extrabold text-amber-700 mt-1">₺0,00</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h2 class="text-sm font-bold text-slate-800 mb-3">Kalite Sınıfına Göre Alım Dağılımı (kg)</h2>
+            <div class="relative h-72"><canvas id="qualityChart"></canvas></div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <h2 class="text-sm font-bold text-slate-800 mb-3">Parti Bazlı Net Tartım Miktarları</h2>
+            <div class="relative h-72"><canvas id="dailyChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-sm font-bold text-slate-800">Alım ve Ödeme Özet Raporu</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="reportStartDate" type="date" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+              <span class="text-xs text-slate-400">—</span>
+              <input id="reportEndDate" type="date" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+              <button id="exportCsvBtn" class="px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">CSV Dışa Aktar</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-4">Lot ID</th>
+                  <th class="py-3 px-4">Üretici</th>
+                  <th class="py-3 px-4">Kalite</th>
+                  <th class="py-3 px-4 text-right">Net Kg</th>
+                  <th class="py-3 px-4 text-right">Birim Fiyat</th>
+                  <th class="py-3 px-4 text-right">Net Ödenecek</th>
+                  <th class="py-3 px-4">Durum</th>
+                  <th class="py-3 px-4 text-right">Makbuz</th>
+                </tr>
+              </thead>
+              <tbody id="reportTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PRODUCERS -->
+      <section id="panel-producers" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form id="producerForm" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h2 class="text-base font-bold text-slate-800">Yeni Üretici Kaydı</h2>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Ad Soyad / Unvan</label>
+              <input id="prodName" type="text" required placeholder="Örn: Ali Çelik" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">TCKN (11 hane) veya Vergi No (10 hane)</label>
+              <input id="prodTaxId" type="text" required placeholder="12345678901" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Köy / Bölge</label>
+              <input id="prodVillage" type="text" placeholder="Örn: Aydınlar / Tillo" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">IBAN (TR + 24 hane)</label>
+              <input id="prodIban" type="text" required placeholder="TR000000000000000000000000" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold">Üreticiyi Kaydet</button>
+          </form>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-800">Kayıtlı Üreticiler &amp; Cari Hesaplar</h2>
+              <input id="producerSearchInput" type="search" placeholder="İsim, köy veya TCKN ara..." class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-56" />
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="py-3 px-4">Kod</th>
+                    <th class="py-3 px-4">Ad Soyad / Bölge</th>
+                    <th class="py-3 px-4">TCKN/VKN</th>
+                    <th class="py-3 px-4">IBAN</th>
+                    <th class="py-3 px-4 text-right">Açık Avans</th>
+                    <th class="py-3 px-4">Durum</th>
+                    <th class="py-3 px-4 text-right">İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="producersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: WEIGHING & QUALITY -->
+      <section id="panel-weighing" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form id="weighForm" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3.5">
+            <h2 class="text-base font-bold text-slate-800">Kantar Tartımı &amp; Kalite Laboratuvarı</h2>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Aktif Üretici</label>
+              <select id="weighProducerSelect" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Brüt (kg)</label>
+                <input id="weighGross" type="number" step="0.1" value="850" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Dara (kg)</label>
+                <input id="weighTare" type="number" step="0.1" value="150" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input id="weighTwoStepCheck" type="checkbox" class="rounded border-slate-300 text-emerald-700" />
+              Sadece tartım al (Kalite numune sonucu sonra girilecek)
+            </label>
+            <div id="weighQualityInputs" class="grid grid-cols-3 gap-2 transition-opacity">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Randıman %</label>
+                <input id="weighYield" type="number" step="0.1" value="52" required class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Nem %</label>
+                <input id="weighMoisture" type="number" step="0.1" value="7.5" required class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Çatlak %</label>
+                <input id="weighSplit" type="number" step="0.1" value="88" required class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+              <div>Net Ağırlık: <strong id="previewNetKg" class="text-emerald-900">-</strong></div>
+              <div>Kalite Sınıfı: <strong id="previewQuality" class="text-emerald-900">-</strong></div>
+              <div>Kilitlenecek Fiyat: <strong id="previewPrice" class="text-emerald-900">-</strong></div>
+              <div id="previewWarnings" class="pt-1 border-t border-emerald-200/70"></div>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold">Tartımı Kaydet</button>
+          </form>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-800">Teslimat ve Kantar Fişleri</h2>
+              <div class="flex items-center gap-2">
+                <select id="deliveryQualityFilter" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs">
+                  <option value="ALL">Tüm Kaliteler</option>
+                  <option value="KALITE_1">1. Kalite</option>
+                  <option value="KALITE_2">2. Kalite</option>
+                  <option value="KAVLATMA">Kavlatma</option>
+                  <option value="COP_FIRE">Çöp / Fire</option>
+                </select>
+                <select id="deliveryStateFilter" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs">
+                  <option value="ALL">Tüm Durumlar</option>
+                  <option value="TARTILDI">Tartıldı (Kalite Bekliyor)</option>
+                  <option value="ODEME_BEKLIYOR">Ödeme Bekliyor</option>
+                  <option value="ONAYLANDI">Onaylandı</option>
+                  <option value="KISMI_ODENDI">Kısmi Ödendi</option>
+                  <option value="ODENDI">Ödendi</option>
+                  <option value="REDDEDILDI">Reddedildi</option>
+                  <option value="IPTAL">İptal</option>
+                </select>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="py-3 px-4">Lot / Tarih</th>
+                    <th class="py-3 px-4">Üretici</th>
+                    <th class="py-3 px-4 text-right">Brüt / Dara / Net</th>
+                    <th class="py-3 px-4">Kalite</th>
+                    <th class="py-3 px-4 text-right">Kilitli Fiyat</th>
+                    <th class="py-3 px-4">Durum</th>
+                    <th class="py-3 px-4 text-right">İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="deliveriesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PRICING -->
+      <section id="panel-pricing" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form id="priceForm" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h2 class="text-base font-bold text-slate-800">Günlük Baz Fiyat Güncelleme</h2>
+            <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+              <div class="text-xs text-emerald-700 font-semibold">Şu Anki Aktif Baz Fiyat (1. Kalite)</div>
+              <div id="currentPriceDisplay" class="text-3xl font-extrabold text-emerald-900 mt-1">₺420,00</div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Yeni Baz Fiyat (TL/kg)</label>
+              <input id="newDailyPrice" type="number" step="0.5" required placeholder="435" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Değişiklik Notu</label>
+              <input id="newPriceNote" type="text" placeholder="Öğleden sonra piyasa güncellemesi" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold">Fiyatı Güncelle</button>
+          </form>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200">
+              <h2 class="text-base font-bold text-slate-800">Fiyat Değişiklik Geçmişi</h2>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="py-3 px-4">Kayıt</th>
+                    <th class="py-3 px-4">Tarih / Saat</th>
+                    <th class="py-3 px-4 text-right">Baz Fiyat</th>
+                    <th class="py-3 px-4">Açıklama</th>
+                  </tr>
+                </thead>
+                <tbody id="priceHistoryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: ADVANCES & PAYMENTS -->
+      <section id="panel-payments" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <form id="advanceForm" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h2 class="text-base font-bold text-slate-800">Üreticiye Avans Tanımla</h2>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Üretici</label>
+              <select id="advanceProducerSelect" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nakit Avans Tutarı (TL)</label>
+              <input id="advanceAmount" type="number" step="10" required placeholder="2500" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Açıklama</label>
+              <input id="advanceNote" type="text" placeholder="Hasat / nakliye avansı" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">Avansı İşle</button>
+          </form>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-800">Kesintiler ve Ödeme Onay Listesi</h2>
+              <select id="paymentStateFilter" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs">
+                <option value="ALL">Tüm Ödemeler</option>
+                <option value="ODEME_BEKLIYOR">Onay Bekleyenler</option>
+                <option value="ONAYLANDI">Ödemeye Hazır</option>
+                <option value="KISMI_ODENDI">Kısmi Ödenenler</option>
+                <option value="ODENDI">Tamamlananlar</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="py-3 px-4">Lot</th>
+                    <th class="py-3 px-4">Üretici</th>
+                    <th class="py-3 px-4 text-right">Brüt Tutar</th>
+                    <th class="py-3 px-4 text-right">Kesintiler</th>
+                    <th class="py-3 px-4 text-right">Avans Mahsup</th>
+                    <th class="py-3 px-4 text-right">Kalan Ödenecek</th>
+                    <th class="py-3 px-4 text-right">İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="paymentsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200">
+            <h2 class="text-sm font-bold text-slate-800">Avans Hareket Geçmişi</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-4">Avans ID</th>
+                  <th class="py-2.5 px-4">Tarih</th>
+                  <th class="py-2.5 px-4">Üretici</th>
+                  <th class="py-2.5 px-4 text-right">Tutar</th>
+                  <th class="py-2.5 px-4">Açıklama</th>
+                </tr>
+              </thead>
+              <tbody id="advanceHistoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: WAREHOUSE (IN & OUT) -->
+      <section id="panel-warehouse" class="tab-panel hidden space-y-6">
+        <div id="stockCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <form id="stockInForm" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3.5">
+            <h2 class="text-base font-bold text-emerald-800">Manuel Stok Girişi / Devir / Sayım Fazlası</h2>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Kalite Sınıfı</label>
+                <select id="stockInClass" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                  <option value="KALITE_1">1. Kalite (Ana Çıtlak)</option>
+                  <option value="KALITE_2">2. Kalite (Orta)</option>
+                  <option value="KAVLATMA">Kavlatma (İşlemelik)</option>
+                  <option value="COP_FIRE">Çöp / Fire</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Giriş Miktarı (kg)</label>
+                <input id="stockInKg" type="number" step="1" required placeholder="250" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Giriş Nedeni</label>
+              <input id="stockInReason" type="text" placeholder="Örn: Dönem başı devir veya dış alım" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold">Depoya Stok Girişi Yap</button>
+          </form>
+
+          <form id="stockOutForm" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3.5">
+            <h2 class="text-base font-bold text-slate-900">Depodan Sevkiyat / Fire Çıkışı</h2>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Kalite Sınıfı</label>
+                <select id="stockOutClass" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                  <option value="KALITE_1">1. Kalite (Ana Çıtlak)</option>
+                  <option value="KALITE_2">2. Kalite (Orta)</option>
+                  <option value="KAVLATMA">Kavlatma (İşlemelik)</option>
+                  <option value="COP_FIRE">Çöp / Fire</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Çıkış Miktarı (kg)</label>
+                <input id="stockOutKg" type="number" step="1" required placeholder="100" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Çıkış Nedeni</label>
+              <input id="stockOutReason" type="text" placeholder="Toptan sevkiyat veya fire" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">Stok Çıkışı Yap</button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200">
+            <h2 class="text-base font-bold text-slate-800">Depo Stok Hareket Günlüğü</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-4">ID</th>
+                  <th class="py-3 px-4">Tarih</th>
+                  <th class="py-3 px-4">Kalite</th>
+                  <th class="py-3 px-4 text-right">Değişim</th>
+                  <th class="py-3 px-4">Neden</th>
+                </tr>
+              </thead>
+              <tbody id="stockLogsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7: EVALUATION & SPEC CENTER -->
+      <section id="panel-evaluation" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <form id="configForm" class="space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold text-slate-800">Hafta 11 Değişiklik Talebi Simülatörü (%15 Puan)</h2>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">ADR-004</span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Fiyat Politikası</label>
+                <select id="cfgPricePolicy" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                  <option value="AT_WEIGHING">Tartım Anı Fiyatı (ADR-001)</option>
+                  <option value="AT_PAYMENT">Ödeme Anı Güncel Fiyatı (Hafta 11 Değişikliği)</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Stopaj (%)</label>
+                  <input id="cfgStopaj" type="number" step="0.1" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Komisyon (%)</label>
+                  <input id="cfgCommission" type="number" step="0.1" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Nakliye (TL/kg)</label>
+                  <input id="cfgTransport" type="number" step="0.1" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm" />
+                </div>
+              </div>
+              <button type="submit" class="w-full py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold">Temel Kuralları Uygula</button>
+            </form>
+
+            <form id="extraDeductionForm" class="pt-4 border-t border-slate-200 space-y-3">
+              <div class="text-xs font-bold text-slate-700 uppercase">Dinamik Ek Kesinti Kalemi Ekle</div>
+              <div class="grid grid-cols-3 gap-2">
+                <input id="exDedName" type="text" placeholder="Örn: Ziraat Odası" required class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+                <select id="exDedType" class="px-2 py-1.5 rounded-lg border border-slate-300 text-xs">
+                  <option value="RATE">Oran (%)</option>
+                  <option value="FIXED_PER_KG">Sabit (TL/kg)</option>
+                </select>
+                <input id="exDedValue" type="number" step="0.1" placeholder="1.0" required class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+              </div>
+              <button type="submit" class="w-full py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold">Yeni Kesinti Kalemi Ekle</button>
+              <div id="extraDeductionsList" class="space-y-1.5"></div>
+            </form>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-800">Kara Kutu &amp; Mutant Test Koşucusu (%30 + %20)</h2>
+              <button id="runTestsBtn" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Testleri Çalıştır</button>
+            </div>
+            <p class="text-xs text-slate-600">Koda bakmadan davranışsal sözleşmeyi doğrular ve hatalı sürümleri (mutantları) yakalar.</p>
+            <div id="browserTestResults" class="space-y-2 text-xs text-slate-500">Testleri başlatmak için yukarıdaki butona tıklayın (VS Code terminalinde 10/10 mutant için: <code>node tests/blackbox_tests.mjs</code>).</div>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <h2 class="text-base font-bold text-slate-800">Mimari Karar Kayıtları (ADR-001 .. ADR-005) — %15 Puan</h2>
+          <div id="adrCardsGrid" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-slate-800">15 Belirsizlik, LLM Varsayımları &amp; Müşteri Saati Soruları (Slayt 24, 31, 33)</h2>
+            <input id="ambiguitySearchInput" type="search" placeholder="Belirsizlik veya soru ara..." class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-56" />
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-3">#</th>
+                  <th class="py-2.5 px-3">Belirsizlik</th>
+                  <th class="py-2.5 px-3">LLM'in Sessiz Varsayımı</th>
+                  <th class="py-2.5 px-3">Müşteri Saati Sorusu</th>
+                  <th class="py-2.5 px-3">Öncelik</th>
+                </tr>
+              </thead>
+              <tbody id="ambiguityTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: RECEIPT (PRINTABLE) -->
+  <div id="receiptModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="receiptModalContent" class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div id="receiptBody"></div>
+      <div class="flex justify-end gap-2 pt-2 no-print">
+        <button id="closeReceiptModal" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Kapat</button>
+        <button id="printReceiptBtn" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Makbuzu Yazdır</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PRODUCER STATEMENT -->
+  <div id="statementModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-base font-bold text-slate-900">Üretici Cari Hesap Ekstresi</h3>
+        <button id="closeStatementModal" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">Kapat</button>
+      </div>
+      <div id="statementBody"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT PRODUCER -->
+  <div id="editProducerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <form id="editProducerForm" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <h3 class="text-base font-bold text-slate-900">Üretici Bilgilerini Düzenle</h3>
+      <input id="editProdId" type="hidden" />
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Ad Soyad / Unvan</label>
+        <input id="editProdName" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Köy / Bölge</label>
+        <input id="editProdVillage" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">IBAN</label>
+        <input id="editProdIban" type="text" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="closeEditProducerModal" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">Vazgeç</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Kaydet</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MODAL: ASSIGN QUALITY (2-STEP WEIGHING) -->
+  <div id="qualityModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <form id="qualityAssignForm" class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <h3 class="text-base font-bold text-slate-900">Laboratuvar Kalite Sonucu Gir</h3>
+      <input id="qaLotId" type="hidden" />
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Randıman %</label>
+          <input id="qaYield" type="number" step="0.1" value="50" required class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nem %</label>
+          <input id="qaMoisture" type="number" step="0.1" value="8" required class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Çatlak %</label>
+          <input id="qaSplit" type="number" step="0.1" value="85" required class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-sm" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="closeQualityModal" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">Vazgeç</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Kaliteyi Onayla</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- MODAL: PARTIAL PAYMENT -->
+  <div id="partialModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <form id="partialPaymentForm" class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <h3 class="text-base font-bold text-slate-900">Kısmi Ödeme Girişi</h3>
+      <input id="partialLotId" type="hidden" />
+      <div class="text-xs text-slate-600">Kalan Ödenecek Tutar: <strong id="partialRemainingLabel" class="text-emerald-800">-</strong></div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Ödenecek Tutar (TL)</label>
+        <input id="partialAmount" type="number" step="0.01" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="closePartialModal" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold">Vazgeç</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold">Ödemeyi Kaydet</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="src/domain/rules.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
